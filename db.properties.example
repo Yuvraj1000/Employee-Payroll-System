@@ -1,0 +1,5 @@
+# Copy this file to db.properties and put your own MySQL details in it.
+# db.properties is git-ignored so your password is never uploaded.
+db.url=jdbc:mysql://localhost:3306/payroll_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=root
+db.password=your_mysql_password

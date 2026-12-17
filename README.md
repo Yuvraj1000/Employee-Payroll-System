@@ -9,7 +9,7 @@
 
 ## Project Description
 
-The **Employee Payroll System** is a Java-based application that manages employee records, calculates salaries with allowances and deductions, generates pay slips, and maintains monthly payroll records. It features a Core Java console-based backend with CSV file storage and an HTML/CSS web interface for visual reference.
+The **Employee Payroll System** is a Java-based application that manages employee records, calculates salaries with allowances and deductions, generates pay slips, and maintains monthly payroll records. It features a Core Java console-based backend with **MySQL database storage through JDBC** (CSV files are kept as an automatic fallback) and an HTML/CSS web interface for visual reference.
 
 ## Features
 
@@ -18,7 +18,7 @@ The **Employee Payroll System** is a Java-based application that manages employe
 3. **Salary Calculation** — Compute gross salary, apply deductions (PF 12%, Tax 5%), calculate net salary
 4. **Pay Slip Generation** — Generate formatted salary slips for employees
 5. **Monthly Payroll Records** — Maintain and view monthly payroll summaries
-6. **Data Persistence** — Employee and payroll data stored in CSV files using Java File I/O
+6. **Data Persistence** — Employee and payroll data stored in a MySQL database via JDBC (PreparedStatement, transactions); falls back to CSV files if the database is unavailable
 
 ## Technology Stack
 
@@ -26,7 +26,7 @@ The **Employee Payroll System** is a Java-based application that manages employe
 |----------------|-----------------------------------------|
 | **Backend**    | Core Java                               |
 | **Frontend**   | HTML + CSS (forms, tables, salary slips)|
-| **Data Storage** | CSV files (Java File I/O)             |
+| **Data Storage** | MySQL via JDBC (CSV fallback)         |
 | **Collections** | ArrayList, HashMap, LinkedHashMap      |
 
 ## Project Structure
@@ -43,6 +43,10 @@ employee payroll/
 │   │   ├── SalaryCalculator.java  # Salary computation (static methods, Streams)
 │   │   └── PayrollService.java    # Payroll generation & records (ArrayList, Streams)
 │   ├── storage/
+│   │   ├── DataStore.java         # Storage interface (database or CSV)
+│   │   ├── JdbcDataStore.java     # MySQL storage using JDBC
+│   │   ├── CsvDataStore.java      # CSV storage (fallback)
+│   │   ├── StorageException.java
 │   │   └── CsvFileHandler.java    # CSV File I/O (try-with-resources, BufferedReader/Writer)
 │   └── EmployeePayrollApp.java    # Main application (console menu)
 ├── data/
@@ -57,19 +61,39 @@ employee payroll/
 ## How to Compile and Run
 
 ### Prerequisites
-- Java JDK 8 or higher installed
-- Command line / terminal access
+- Java JDK 11 or higher
+- MySQL Server 8.x (optional: without it the app uses the CSV files)
+- MySQL Connector/J jar (the JDBC driver)
 
-### Compilation
+### 1. Set up the database
+1. Start MySQL and create the tables: `mysql -u root -p < sql/schema.sql`
+   (optional, the app also creates them automatically on first run).
+2. Download **MySQL Connector/J** (choose "Platform Independent", ZIP) from https://dev.mysql.com/downloads/connector/j/ and copy the `mysql-connector-j-*.jar` file into the `lib/` folder.
+3. Copy `db.properties.example` to `db.properties` and enter your MySQL user and password.
+   (`db.properties` is git-ignored, so your password is never uploaded.)
+
+### 2. Compile
 ```bash
-cd "d:\UNIVERISTY\SEM3\JAVA\employee payroll"
-javac -d out src/model/*.java src/storage/*.java src/service/*.java src/EmployeePayrollApp.java
+javac -cp "lib/*" -d out src/model/*.java src/storage/*.java src/service/*.java src/EmployeePayrollApp.java
 ```
 
-### Running the Application
+### 3. Run
 ```bash
-java -cp out EmployeePayrollApp
+# Windows
+java -cp "out;lib/*" EmployeePayrollApp
+
+# macOS / Linux
+java -cp "out:lib/*" EmployeePayrollApp
 ```
+The start-up message shows `Storage in use: Database via JDBC (...)`. On the first run with an empty database, the existing CSV data is imported automatically. If MySQL cannot be reached, the app prints the reason and continues with the CSV files.
+
+### Database design
+| Table | Purpose |
+|-------|---------|
+| `employees` | emp_id (PK), name, department, designation, basic_salary (CHECK >= 0) |
+| `payroll_records` | one pay slip per employee per month; emp_id is a FOREIGN KEY to `employees` (ON DELETE CASCADE); UNIQUE (emp_id, pay_month, pay_year) |
+
+`sql/queries.sql` contains the joins, subqueries, views, DCL (GRANT/REVOKE) and integrity-test queries.
 
 ### Viewing the Web Interface
 Open `web/index.html` in any web browser.

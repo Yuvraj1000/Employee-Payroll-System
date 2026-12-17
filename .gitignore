@@ -1,0 +1,12 @@
+# Local database credentials (never commit passwords)
+db.properties
+
+# Compiled classes
+out/
+
+# JDBC driver jars are downloaded separately (see README)
+lib/*.jar
+
+# Editor / OS files
+.DS_Store
+Thumbs.db
