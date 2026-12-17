@@ -1,7 +1,7 @@
 package service;
 
 import model.Employee;
-import storage.CsvFileHandler;
+import storage.DataStore;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,8 +25,8 @@ public class EmployeeService {
     /** Internal storage: empId -> Employee (insertion-order preserved) */
     private final Map<Integer, Employee> employeeMap;
 
-    /** Path to the employee CSV file */
-    private final String csvFilePath;
+    /** Where employees are persisted (database or CSV) */
+    private final DataStore store;
 
     /** Auto-increment ID counter */
     private int nextId;
@@ -34,10 +34,10 @@ public class EmployeeService {
     /**
      * Constructs the service, loading existing employees from CSV if available.
      * 
-     * @param csvFilePath path to the employees CSV file
+     * @param store the data store used to load and save employees
      */
-    public EmployeeService(String csvFilePath) {
-        this.csvFilePath = csvFilePath;
+    public EmployeeService(DataStore store) {
+        this.store = store;
         this.employeeMap = new LinkedHashMap<>();
         this.nextId = 1;
 
@@ -214,7 +214,7 @@ public class EmployeeService {
      */
     private void loadFromCsv() {
         try {
-            Map<Integer, Employee> loaded = CsvFileHandler.importEmployees(csvFilePath);
+            Map<Integer, Employee> loaded = store.loadEmployees();
             employeeMap.putAll(loaded);
 
             // Update nextId to be one more than the maximum existing ID
@@ -226,7 +226,7 @@ public class EmployeeService {
             }
         } catch (IOException e) {
             // File may not exist yet on first run — this is expected
-            System.out.println("No existing employee data found. Starting fresh.");
+            System.out.println("No existing employee data loaded (" + e.getMessage() + "). Starting fresh.");
         }
     }
 
@@ -235,7 +235,7 @@ public class EmployeeService {
      */
     private void saveToCsv() {
         try {
-            CsvFileHandler.exportEmployees(csvFilePath, employeeMap.values());
+            store.saveEmployees(employeeMap.values());
         } catch (IOException e) {
             System.err.println("Error saving employee data: " + e.getMessage());
         }

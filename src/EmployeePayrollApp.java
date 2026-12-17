@@ -4,7 +4,11 @@ import model.SalaryStructure;
 import service.EmployeeService;
 import service.PayrollService;
 import service.SalaryCalculator;
+import storage.CsvDataStore;
+import storage.DataStore;
+import storage.JdbcDataStore;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -18,7 +22,7 @@ import java.util.Scanner;
  * Submitted to: Mr. Rahul
  * Department of Computer Science and Engineering, Chitkara University, Punjab
  * 
- * Technologies: Core Java (backend), CSV (data storage), Collections, File I/O
+ * Technologies: Core Java (backend), MySQL via JDBC (data storage, CSV fallback), Collections
  */
 public class EmployeePayrollApp {
 
@@ -31,13 +35,16 @@ public class EmployeePayrollApp {
     private static PayrollService payrollService;
 
     public static void main(String[] args) {
-        // Initialize services (loads existing data from CSV files)
-        employeeService = new EmployeeService(EMPLOYEE_CSV);
-        payrollService = new PayrollService(PAYROLL_CSV);
+        // Connect to the database via JDBC (falls back to CSV files if unavailable)
+        DataStore store = createDataStore();
+        employeeService = new EmployeeService(store);
+        payrollService = new PayrollService(store);
 
         Scanner scanner = new Scanner(System.in);
 
         printWelcomeBanner();
+        System.out.println("Storage in use: " + store.describe());
+        System.out.println();
 
         boolean running = true;
         while (running) {
@@ -91,6 +98,43 @@ public class EmployeePayrollApp {
         }
 
         scanner.close();
+    }
+
+    // ==================== Storage Setup ====================
+
+    /**
+     * Tries the JDBC database first; if it cannot be reached (server down, driver jar
+     * missing, wrong password) the application keeps working with the CSV files.
+     */
+    private static DataStore createDataStore() {
+        CsvDataStore csv = new CsvDataStore(EMPLOYEE_CSV, PAYROLL_CSV);
+        try {
+            JdbcDataStore db = JdbcDataStore.connectFromConfig();
+            migrateCsvIfDatabaseEmpty(csv, db);
+            return db;
+        } catch (IOException e) {
+            System.out.println("[!] Database unavailable: " + e.getMessage());
+            System.out.println("    Falling back to CSV file storage.\n");
+            return csv;
+        }
+    }
+
+    /** First run with an empty database: copy the existing CSV data into it once. */
+    private static void migrateCsvIfDatabaseEmpty(CsvDataStore csv, JdbcDataStore db) throws IOException {
+        if (!db.loadEmployees().isEmpty()) {
+            return;
+        }
+        try {
+            java.util.Map<Integer, Employee> employees = csv.loadEmployees();
+            if (employees.isEmpty()) {
+                return;
+            }
+            db.saveEmployees(employees.values());
+            db.savePayroll(csv.loadPayroll());
+            System.out.println("[i] Imported " + employees.size() + " employee(s) from CSV into the database.\n");
+        } catch (IOException e) {
+            // No CSV files to import - nothing to do
+        }
     }
 
     // ==================== Menu Display ====================

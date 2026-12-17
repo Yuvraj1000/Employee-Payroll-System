@@ -3,7 +3,7 @@ package service;
 import model.Employee;
 import model.PaySlip;
 import model.SalaryStructure;
-import storage.CsvFileHandler;
+import storage.DataStore;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -24,16 +24,16 @@ public class PayrollService {
     /** In-memory list of all generated pay slips (monthly payroll records) */
     private final List<PaySlip> payrollRecords;
 
-    /** Path to the payroll CSV file */
-    private final String payrollCsvPath;
+    /** Where payroll records are persisted (database or CSV) */
+    private final DataStore store;
 
     /**
      * Constructs a PayrollService, loading existing payroll records from CSV.
      * 
-     * @param payrollCsvPath path to the payroll CSV file
+     * @param store the data store used to load and save payroll records
      */
-    public PayrollService(String payrollCsvPath) {
-        this.payrollCsvPath = payrollCsvPath;
+    public PayrollService(DataStore store) {
+        this.store = store;
         this.payrollRecords = new ArrayList<>();
         loadFromCsv();
     }
@@ -193,10 +193,10 @@ public class PayrollService {
      */
     private void loadFromCsv() {
         try {
-            List<PaySlip> loaded = CsvFileHandler.importPayroll(payrollCsvPath);
+            List<PaySlip> loaded = store.loadPayroll();
             payrollRecords.addAll(loaded);
         } catch (IOException e) {
-            System.out.println("No existing payroll records found. Starting fresh.");
+            System.out.println("No existing payroll records loaded (" + e.getMessage() + "). Starting fresh.");
         }
     }
 
@@ -205,7 +205,7 @@ public class PayrollService {
      */
     private void saveToCsv() {
         try {
-            CsvFileHandler.exportPayroll(payrollCsvPath, payrollRecords);
+            store.savePayroll(payrollRecords);
         } catch (IOException e) {
             System.err.println("Error saving payroll data: " + e.getMessage());
         }
